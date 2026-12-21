@@ -1,0 +1,11 @@
+{
+  "domain": "nur",
+  "name": "Nur",
+  "version": "0.1.0",
+  "documentation": "https://www.home-assistant.io/integrations/homekit/",
+  "integration_type": "service",
+  "dependencies": ["network", "websocket_api"],
+  "codeowners": [],
+  "iot_class": "local_push",
+  "requirements": ["async-upnp-client==0.49.0"]
+}
