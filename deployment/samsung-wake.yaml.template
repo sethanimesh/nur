@@ -1,0 +1,52 @@
+# Installed as a private Home Assistant package after pairing a Samsung TV.
+wake_on_lan:
+rest_command:
+  nur_${slug}_power:
+    url: "http://${host}:8001/api/v2/"
+    method: get
+    timeout: 2
+automation:
+  - id: "nur_${slug}_explicit_wake"
+    alias: "Nur ${slug} explicit wake"
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: samsungtv.turn_on
+        device_id: "${device_id}"
+    conditions:
+      - condition: state
+        entity_id: ${media}
+        state: "off"
+    actions:
+      # HA's Samsung remote suppresses keys for 20 seconds immediately after power off.
+      - delay: "{{ [0, 21 - ((as_timestamp(now()) - as_timestamp(states['${media}'].last_changed)) | int)] | max }}"
+      - condition: state
+        entity_id: ${media}
+        state: "off"
+      - action: rest_command.nur_${slug}_power
+        response_variable: probe
+        continue_on_error: true
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: >-
+                  {{ probe is defined and probe.status == 200 and probe.content is mapping
+                     and probe.content.device is mapping
+                     and probe.content.device.modelName == '${model}'
+                     and probe.content.device.wifiMac | lower | replace(':', '') | replace('-', '') == '${mac}'
+                     and probe.content.device.PowerState == 'standby'
+                     and is_state('${media}', 'off') }}
+            sequence:
+              - action: remote.send_command
+                target:
+                  entity_id: ${remote}
+                data:
+                  command: KEY_POWER
+          - conditions:
+              - condition: template
+                value_template: "{{ probe is not defined or probe is none }}"
+            sequence:
+              - action: wake_on_lan.send_magic_packet
+                data:
+                  mac: "${mac}"
+                  broadcast_address: "${broadcast}"

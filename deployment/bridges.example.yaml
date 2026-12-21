@@ -1,0 +1,10 @@
+# Use exact, verified entity IDs from Settings in Home Assistant.
+- name: Nur Main Room
+  port: 21063
+  entities: [light.reading_lamp]
+- name: Nur Second Room
+  port: 21064
+  entities: [light.second_room]
+- name: Nur Main TV
+  port: 21065
+  entities: [media_player.samsung_tv]
