@@ -1,0 +1,32 @@
+homeassistant:
+  name: Nur
+  packages: !include_dir_named nur_packages
+  time_zone: Asia/Kolkata
+  country: IN
+  unit_system: metric
+
+# The HTTP listener is initialized once before onboarding, see seed_http.py.
+http:
+api:
+config:
+frontend:
+websocket_api:
+webhook:
+person:
+network:
+system_log:
+diagnostics:
+backup:
+my:
+history:
+logbook:
+recorder:
+  purge_keep_days: 7
+  include:
+    domains: [light, media_player, remote, fan]
+ssdp:
+zeroconf:
+light:
+media_player:
+remote:
+nur:

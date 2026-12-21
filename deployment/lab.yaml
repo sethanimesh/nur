@@ -1,0 +1,54 @@
+# Local development only. This instance never advertises Apple accessories.
+homeassistant:
+  name: Nur Lab
+  time_zone: Asia/Kolkata
+  country: IN
+  unit_system: metric
+  latitude: 0
+  longitude: 0
+  elevation: 0
+http:
+  server_host: 127.0.0.1
+  server_port: 18123
+api:
+config:
+frontend:
+websocket_api:
+network:
+person:
+system_log:
+light:
+media_player:
+input_boolean:
+  test_power:
+    name: Test power
+input_number:
+  test_dimmer:
+    min: 1
+    max: 255
+    step: 1
+    initial: 128
+template:
+  - light:
+      - name: Lab lamp
+        unique_id: nur_lab_light
+        state: "{{ is_state('input_boolean.test_power','on') }}"
+        level: "{{ states('input_number.test_dimmer') | int(128) }}"
+        turn_on:
+          action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.test_power
+        turn_off:
+          action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.test_power
+        set_level:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.test_power
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.test_dimmer
+            data:
+              value: "{{ brightness }}"
+nur:
