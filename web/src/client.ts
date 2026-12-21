@@ -5,7 +5,19 @@ import type { State } from './domain'
 let connection: Connection | undefined
 let auth: Auth | undefined
 export const mobile = Capacitor.isNativePlatform()
-export const host = () => (mobile ? (localStorage.getItem('nur.server') ?? '') : location.origin)
+export const defaultServer = (import.meta.env.VITE_NUR_SERVER ?? '').trim()
+export const host = () =>
+  mobile ? localStorage.getItem('nur.server') || defaultServer : location.origin
+export function saveServer(input: string) {
+  const valid = validateOrigin(input)
+  if (valid === defaultServer) localStorage.removeItem('nur.server')
+  else localStorage.setItem('nur.server', valid)
+  return valid
+}
+export function resetServer() {
+  localStorage.removeItem('nur.server')
+  return defaultServer
+}
 export function validateOrigin(input: string) {
   const origin = new URL(input)
   if (

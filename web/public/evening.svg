@@ -1,32 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 620" fill="none">
-<defs>
-<linearGradient id="wall" x2=".7" y2="1"><stop stop-color="#1e6461"/><stop offset="1" stop-color="#103538"/></linearGradient>
-<linearGradient id="sunset" x2="0" y2="1"><stop stop-color="#507d86"/><stop offset=".68" stop-color="#ed9878"/><stop offset="1" stop-color="#ffc77f"/></linearGradient>
-<radialGradient id="glow"><stop stop-color="#ffe29a" stop-opacity=".8"/><stop offset="1" stop-color="#efa65b" stop-opacity="0"/></radialGradient>
-<clipPath id="pane"><path d="M221 365V205a131 131 0 0 1 262 0v160Z"/></clipPath>
-</defs>
-<path fill="url(#wall)" d="M0 0h600v620H0z"/>
-<g clip-path="url(#pane)"><path fill="url(#sunset)" d="M210 65h290v310H210z"/>
-<circle cx="393" cy="230" r="43" fill="#ffeabc"/>
-<path fill="#9b746f" d="M173 326Q239 219 312 269T499 223v174H173"/>
-<path fill="#395459" d="M184 270q71 46 162 6t158 47v52H184"/>
-<path fill="#1a4245" d="M185 325q122-72 177-14t142-2v66H185"/>
-<path stroke="#123a39" stroke-width="8" d="M319 52v323M219 184h270"/></g>
-<path fill="#102e33" d="M0 510h600v110H0zM209 364h288v13H209z"/>
-<ellipse cx="302" cy="550" rx="246" ry="26" fill="#092326" opacity=".7"/>
-<path d="M309 433v103m179-103v103" stroke="#a96747" stroke-width="9"/>
-<rect x="276" y="440" width="245" height="76" rx="6" fill="#98583f"/>
-<rect x="279" y="442" width="237" height="68" rx="5" fill="#bd7651"/>
-<path d="M398 444v66" stroke="#8f4936" stroke-width="3"/>
-<path d="M331 461h14m106 0h14" stroke="#ffd89c" stroke-linecap="round" stroke-width="5"/>
-<rect x="316" y="311" width="174" height="108" rx="8" fill="#071d24"/>
-<rect x="324" y="319" width="158" height="92" rx="3" fill="#16333a"/>
-<path d="M335 440l20-23m113 23-20-23" stroke="#071d24" stroke-width="7"/>
-<rect x="265" y="434" width="264" height="11" rx="4" fill="#edad79"/>
-<circle cx="147" cy="290" r="210" fill="url(#glow)"/>
-<path d="M146 266v278m-43 0h86" stroke="#d99357" stroke-width="9" stroke-linecap="round"/>
-<path d="M100 195h92l34 100H66z" fill="#ffe0a0"/><ellipse cx="146" cy="295" rx="80" ry="10" fill="#fff4cc"/>
-<path stroke="#ffdf91" stroke-width="2" d="M197 296v45"/><circle cx="197" cy="344" r="5" fill="#ffd68a"/>
-<path d="M215 466q-44-64-15-103q40 37 15 103M212 474q10-98 66-94q-6 60-66 94M217 487q-61-24-55-73q45 17 55 73" fill="#568363"/>
-<path d="M176 461h80l-11 73q-2 12-14 12h-31q-12 0-14-12z" fill="#eb9d72"/>
-<path fill="#ca7659" d="M230 461h26l-11 73q-2 12-14 12h-18z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 520" fill="none">
+  <defs>
+    <radialGradient id="dusk-bg" cx="68%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#f2c070" stop-opacity="0.46" />
+      <stop offset="42%" stop-color="#694d2e" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#0b0d12" stop-opacity="1" />
+    </radialGradient>
+    <radialGradient id="portal-glow" cx="50%" cy="54%" r="50%">
+      <stop offset="0%" stop-color="#ffeec6" stop-opacity="0.96" />
+      <stop offset="35%" stop-color="#f0be70" stop-opacity="0.48" />
+      <stop offset="72%" stop-color="#d49542" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#0b0d12" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="arch-stroke" x1="320" y1="90" x2="320" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8e8c8" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#c99a54" stop-opacity="0.38" />
+    </linearGradient>
+    <linearGradient id="floor-fade" x1="320" y1="395" x2="320" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f2c070" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#0b0d12" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect width="640" height="520" fill="#0b0d12" />
+  <rect width="640" height="520" fill="url(#dusk-bg)" />
+  <ellipse cx="320" cy="404" rx="220" ry="34" fill="url(#floor-fade)" />
+  <circle cx="320" cy="264" r="185" fill="url(#portal-glow)" />
+  <path
+    d="M214 398V238a106 106 0 0 1 212 0v160H214Z"
+    fill="#101319"
+    fill-opacity="0.42"
+    stroke="url(#arch-stroke)"
+    stroke-width="2.2"
+  />
+  <path
+    d="M242 398V242a78 78 0 0 1 156 0v156"
+    stroke="url(#arch-stroke)"
+    stroke-width="1.3"
+    stroke-opacity="0.55"
+  />
+  <circle cx="320" cy="252" r="34" fill="#ffeec6" />
+  <circle cx="320" cy="252" r="54" stroke="#f5ce86" stroke-opacity="0.28" stroke-width="1.2" />
+  <line x1="120" y1="398" x2="520" y2="398" stroke="#f0be70" stroke-opacity="0.22" stroke-width="1.2" />
+</svg>

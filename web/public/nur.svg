@@ -1,1 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><rect width="44" height="44" rx="13" fill="#0d514d"/><path d="M10 33V18L22 8l12 10v15" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="22" cy="26" r="6" fill="#ffcb6d"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="nur-halo" cx="50%" cy="56%" r="48%">
+      <stop offset="0%" stop-color="#f5c978" stop-opacity="0.95" />
+      <stop offset="48%" stop-color="#f0be70" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#f0be70" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="nur-arch" x1="32" y1="12" x2="32" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f6e3bf" />
+      <stop offset="100%" stop-color="#cfa25c" />
+    </linearGradient>
+    <radialGradient id="nur-orb" cx="42%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#fff4d6" />
+      <stop offset="65%" stop-color="#f2c070" />
+      <stop offset="100%" stop-color="#d49542" />
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="#0d0f14" />
+  <circle cx="32" cy="36" r="22" fill="url(#nur-halo)" />
+  <path
+    d="M17 50V30a15 15 0 0 1 30 0v20H17Z"
+    stroke="url(#nur-arch)"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M21.5 50V30.5a10.5 10.5 0 0 1 21 0V50"
+    stroke="url(#nur-arch)"
+    stroke-width="1.3"
+    stroke-opacity="0.72"
+  />
+  <circle cx="32" cy="34.5" r="6" fill="url(#nur-orb)" />
+</svg>
