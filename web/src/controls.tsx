@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { Ellipsis, Lightbulb, Power, Sun, SunDim, Tv, Volume2, VolumeX } from 'lucide-preact'
 import {
   activePreset,
@@ -13,7 +13,7 @@ import {
   type Endpoint,
 } from './domain'
 
-type Apply = (values: Settings) => void
+type Apply = (values: Settings) => Promise<boolean>
 export function Slider({
   name,
   value,
@@ -31,11 +31,52 @@ export function Slider({
   value: number
   min?: number
   max?: number
-  apply: (n: number) => void
+  apply: (n: number) => Promise<boolean>
   unit?: string
   temperature?: boolean
 }) {
   const [moving, set] = useState<number>()
+  const generation = useRef(0)
+  const dragging = useRef(false)
+  const latest = useRef(value)
+  latest.current = value
+  const timer = useRef<number>()
+  const frame = useRef<number>()
+  function cancel() {
+    generation.current++
+    clearTimeout(timer.current)
+    if (frame.current !== undefined) cancelAnimationFrame(frame.current)
+  }
+  useEffect(() => cancel, [])
+  function settle(from: number) {
+    cancel()
+    const start = performance.now()
+    if (from === latest.current || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      set(undefined)
+      return
+    }
+    function tick(now: number) {
+      const remaining = Math.max(0, 1 - (now - start) / 200)
+      if (!remaining) return set(undefined)
+      set(Math.round(latest.current + (from - latest.current) * remaining ** 3))
+      frame.current = requestAnimationFrame(tick)
+    }
+    frame.current = requestAnimationFrame(tick)
+  }
+  async function commit(target: number) {
+    cancel()
+    dragging.current = false
+    set(target)
+    const request = generation.current
+    timer.current = window.setTimeout(() => settle(target), 10000)
+    const ok = await apply(target)
+    if (request !== generation.current) return
+    clearTimeout(timer.current)
+    // The command reply can arrive before the subscription publishes the new state.
+    if (ok && latest.current !== target) {
+      timer.current = window.setTimeout(() => settle(target), 900)
+    } else settle(target)
+  }
   const shown = moving ?? value
   const missing = unknown && moving === undefined
   const label = missing ? (preset ?? 'Not reported') : String(shown) + unit
@@ -55,12 +96,15 @@ export function Slider({
         min={min}
         max={max}
         value={shown}
-        onInput={(e) => set(e.currentTarget.valueAsNumber)}
-        onChange={(e) => {
-          apply(e.currentTarget.valueAsNumber)
-          set(undefined)
+        onInput={(e) => {
+          cancel()
+          dragging.current = true
+          set(e.currentTarget.valueAsNumber)
         }}
-        onBlur={() => set(undefined)}
+        onChange={(e) => void commit(e.currentTarget.valueAsNumber)}
+        onBlur={() => {
+          if (dragging.current) set(undefined)
+        }}
       />
     </label>
   )
@@ -157,7 +201,7 @@ function TvControls({ d, apply }: { d: Device; apply: Apply }) {
       )}
       <div class="flow">
         {can('mute') && (
-          <button onClick={() => apply({ mute: !d.current.mute })}>
+          <button aria-pressed={!!d.current.mute} onClick={() => apply({ mute: !d.current.mute })}>
             {d.current.mute ? <Volume2 /> : <VolumeX />}
             {d.current.mute ? 'Unmute' : 'Mute'}
           </button>
@@ -184,11 +228,19 @@ function TvControls({ d, apply }: { d: Device; apply: Apply }) {
   )
 }
 
-export function DeviceView({ d, apply, edit }: { d: Device; apply: Apply; edit: () => void }) {
+export function DeviceView({
+  d,
+  apply,
+  edit,
+  powerPending,
+}: {
+  d: Device
+  apply: Apply
+  edit: () => void
+  powerPending: boolean
+}) {
   const isLight = d.domain === 'light'
   const active = on(d)
-  const [sending, set] = useState(false)
-  useEffect(() => set(false), [d.state])
   return (
     <article class={'device' + (active ? ' lit' : '')}>
       <div class="spread">
@@ -207,12 +259,9 @@ export function DeviceView({ d, apply, edit }: { d: Device; apply: Apply; edit: 
             class="power"
             aria-label={'Power ' + d.name}
             aria-pressed={active}
-            disabled={sending || (!available(d) && isLight)}
-            onClick={() => {
-              set(true)
-              apply({ power: !active })
-              setTimeout(() => set(false), 2200)
-            }}
+            aria-busy={powerPending}
+            disabled={powerPending || (!available(d) && isLight)}
+            onClick={() => apply({ power: !active })}
           >
             <Power />
           </button>

@@ -664,3 +664,17 @@ summary {
     padding: 3px 0 3px 4px;
   }
 }
+
+.power[aria-busy='true'] {
+  opacity: 1;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .symbol,
+  .power {
+    transition:
+      background-color 180ms,
+      color 180ms,
+      border-color 180ms;
+  }
+}

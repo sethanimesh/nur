@@ -28,6 +28,7 @@ import {
   type Settings,
   type Rule,
 } from './domain'
+import { preview, usePreviews } from './optimistic'
 import { Setup } from './setup'
 import { Editor } from './editor'
 import { DeviceView, RoomView } from './controls'
@@ -154,6 +155,7 @@ function App() {
     const tick = setTimeout(() => toast(''), 3300)
     return () => clearTimeout(tick)
   }, [notice])
+  const { changes, start, finish } = usePreviews(state?.devices, status === 'Connected')
   if (!state)
     return (
       <main class="welcome">
@@ -195,7 +197,7 @@ function App() {
     )
   const s = state
   const connected = status === 'Connected'
-  const devices = Object.values(s.devices)
+  const devices = Object.values(s.devices).map((d) => preview(d, changes))
   const rooms = [...new Set(devices.map((d) => d.room))].sort()
   const room = rooms.includes(focus) ? focus : ''
   const shown = devices.filter((d) => !room || d.room === room)
@@ -203,9 +205,24 @@ function App() {
   const lights = shown.filter((d) => d.domain === 'light')
   function apply(target: { room: string } | { device: string }, values: Settings) {
     warn('')
-    send<Record<string, string>>('command', { ...target, values, requestId: crypto.randomUUID() })
-      .then((res) => toast(describeResult(res)))
-      .catch(fail)
+    const requestId = crypto.randomUUID()
+    start(requestId, 'device' in target ? [s.devices[target.device]] : lights, values)
+    return send<Record<string, string>>('command', {
+      ...target,
+      values,
+      requestId,
+    })
+      .then((res) => {
+        finish(requestId, res)
+        const ok = Object.values(res).every((status) => status === 'confirmed')
+        if (!ok || values.key || values.playback) toast(describeResult(res))
+        return ok
+      })
+      .catch((e) => {
+        finish(requestId, {})
+        fail(e)
+        return false
+      })
   }
   const setup = (device?: Device) => {
     warn('')
@@ -294,7 +311,12 @@ function App() {
                 </div>
               )}
               {room && lights.length > 0 && (
-                <RoomView room={room} devices={shown} apply={(values) => apply({ room }, values)} />
+                <RoomView
+                  key={room}
+                  room={room}
+                  devices={shown}
+                  apply={(values) => apply({ room }, values)}
+                />
               )}
               {devices.length === 0 ? (
                 <section class="start">
@@ -315,6 +337,7 @@ function App() {
                       <DeviceView
                         key={d.id}
                         d={d}
+                        powerPending={changes.some((c) => c.id === d.id && c.field === 'power')}
                         apply={(v) => apply({ device: d.id }, v)}
                         edit={() => setup(d)}
                       />
