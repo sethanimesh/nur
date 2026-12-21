@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'"
+    />
+    <title>Return to Nur</title>
+    <style>
+      body {
+        font-family: system-ui;
+        color: #173333;
+        background: #f1f7f4;
+        padding: 15vh 8vw;
+        text-align: center;
+      }
+      a {
+        display: inline-block;
+        padding: 16px 28px;
+        background: #0d514d;
+        color: white;
+        border-radius: 18px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a[hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Nur</h1>
+    <p id="message">Start sign-in in the Android app.</p>
+    <a hidden>Return to Nur</a>
+    <script src="./return.js"></script>
+  </body>
+</html>
