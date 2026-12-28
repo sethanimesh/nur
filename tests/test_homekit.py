@@ -29,3 +29,16 @@ def test_specific_entities_only():
 def test_never_export_duplicates_or_entire_home(groups):
     with pytest.raises(ValueError):
         package(ip, groups)
+
+
+def test_outlets_stay_separate_on_existing_bridge():
+    outlets = {f"switch.strip_{n.lower()}": f"Swayam {n}" for n in ("1", "2", "3", "USB")}
+    room = dict(lamp, entities=["light.lamp", *outlets])
+    with pytest.raises(ValueError):
+        package(ip, [room])
+    bridge, screen = package(ip, [dict(room, outlets=outlets), tv])["homekit"]
+    assert bridge["filter"]["include_entities"] == room["entities"]
+    assert bridge["entity_config"] == {
+        key: {"type": "outlet", "name": name} for key, name in outlets.items()
+    }
+    assert "entity_config" not in screen
