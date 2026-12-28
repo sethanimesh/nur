@@ -6,8 +6,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Lightbulb,
+  Plug,
   Plus,
   Trash2,
+  Tv,
 } from 'lucide-preact'
 import type { EditProps } from './setup'
 import {
@@ -36,10 +39,9 @@ import {
   type Step,
   type Test,
 } from './domain'
-import { DeviceIconGlyph, SceneIconGlyph } from './icons'
-import { CURATED_SWATCHES, deviceGlyphKind } from './light'
+import { SceneIconGlyph } from './icons'
 
-const SCENE_SWATCHES = CURATED_SWATCHES.map((s) => s.hex)
+const SCENE_SWATCHES = ['#f4a95a', '#f5d28c', '#e57c63', '#b68ef2', '#77b8d8', '#7ac49d']
 
 type Update<T> = { value: T; change: (v: T) => void; s: State }
 const states = ['on', 'off', 'playing', 'paused', 'idle']
@@ -480,7 +482,7 @@ function SceneDeviceRow({
     <div class={'scene-dev-card' + (entry.mode !== 'unchanged' ? ' active' : '')}>
       <div class="scene-dev-head">
         <span class={'symbol' + (entry.mode === 'on' ? ' active' : '')}>
-          <DeviceIconGlyph kind={deviceGlyphKind(d, outlet)} />
+          {isLight ? <Lightbulb /> : d.domain === 'switch' ? <Plug /> : <Tv />}
         </span>
         <div class="scene-dev-meta grow">
           <strong>{d.name}</strong>

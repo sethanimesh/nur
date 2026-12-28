@@ -10,6 +10,7 @@ import {
   EyeOff,
   GripVertical,
   House,
+  Lightbulb,
   LogOut,
   Minus,
   Moon,
@@ -18,6 +19,7 @@ import {
   Pin,
   PinOff,
   Play,
+  Plug,
   Plus,
   RotateCcw,
   Settings,
@@ -28,10 +30,10 @@ import {
   Sun,
   SunDim,
   SunMoon,
+  Tv,
   Wifi,
   Workflow,
   X,
-  WifiOff,
 } from 'lucide-preact'
 import {
   addAmbientThemeListener,
@@ -94,9 +96,15 @@ import {
 import { preview, usePreviews } from './optimistic'
 import { Setup } from './setup'
 import { Editor } from './editor'
-import { AutomationDock, DeviceDrawer, DeviceView, RoomDrawer, type DockEntry } from './controls'
-import { DeviceIconGlyph, SceneIconGlyph } from './icons'
-import { deviceGlyphKind, roomAtmosphere } from './light'
+import {
+  AutomationDock,
+  DeviceDrawer,
+  DeviceView,
+  RoomDrawer,
+  RoomView,
+  type DockEntry,
+} from './controls'
+import { SceneIconGlyph } from './icons'
 import { NurWordmark } from './brand'
 import {
   formatAmbientThemeCaption,
@@ -190,39 +198,6 @@ const message = (e: unknown) =>
   e && typeof e === 'object' && 'message' in e
     ? String(e.message)
     : 'Unable to reach Home Assistant. Check your connection and sign in again.'
-
-function SanctuaryPortal({
-  theme,
-  showMark = false,
-}: {
-  theme: ResolvedTheme
-  showMark?: boolean
-}) {
-  return (
-    <div
-      class={
-        'art sanctuary-portal' +
-        (theme === 'limestone' ? ' is-day' : '') +
-        (theme === 'teal' ? ' is-teal' : '')
-      }
-    >
-      <img class="sanctuary-img sanctuary-night" alt="" src="./sanctuary-night.jpg" />
-      <img class="sanctuary-img sanctuary-day" alt="" src="./sanctuary-day.jpg" />
-      <div class="sanctuary-teal-grade" aria-hidden="true" />
-      <div class="sanctuary-lamp-glow" aria-hidden="true" />
-      <div class="sanctuary-scrim" aria-hidden="true" />
-      {showMark && (
-        <div class="art-mark">
-          <small>ARCHITECTURAL LIGHTING &amp; SPACE</small>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function formatClockHHMM(now: Date): string {
-  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-}
 
 function Brand({ icon = false }: { icon?: boolean }) {
   return (
@@ -550,9 +525,13 @@ function DevicesManageContent({
                   aria-label={'Edit ' + d.name}
                 >
                   <span class={'symbol' + (on(d) ? ' active' : '')}>
-                    <DeviceIconGlyph
-                      kind={deviceGlyphKind(d, outletLabel(s.routes[d.routes[0]]))}
-                    />
+                    {d.domain === 'light' ? (
+                      <Lightbulb />
+                    ) : d.domain === 'switch' ? (
+                      <Plug />
+                    ) : (
+                      <Tv />
+                    )}
                   </span>
                   <span class="grow">
                     <strong>{d.name}</strong>
@@ -1462,10 +1441,8 @@ function App() {
     Object.values(state.routines).some((r) => r.kind === 'scene' && (r.windows?.length ?? 0) > 0),
   )
 
-  const needsLiveClock = panelMode || hasTimeScenes
-
   useEffect(() => {
-    if (!needsLiveClock || inStandby) return
+    if (!hasTimeScenes || inStandby) return
     let timer: number | undefined
     const schedule = () => {
       clearTimeout(timer)
@@ -1495,7 +1472,7 @@ function App() {
       window.removeEventListener('focus', onVisibility)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [needsLiveClock, inStandby])
+  }, [hasTimeScenes, inStandby])
 
   useEffect(() => {
     if (!editingLayout) return
@@ -1828,7 +1805,13 @@ function App() {
               {error && <p role="alert">{error}</p>}
             </div>
           </section>
-          <SanctuaryPortal theme={resolvedTheme} showMark={true} />
+          <div class="art">
+            <img alt="" src="./evening.svg" />
+            <div class="art-mark">
+              <NurWordmark className="art-wordmark" />
+              <small>HOME LIGHTING &amp; SPACE</small>
+            </div>
+          </div>
         </div>
         {notice && (
           <div class="toast" role="status">
@@ -1867,9 +1850,7 @@ function App() {
   const routes = freeRoutes(s)
   const lights = shown.filter((d) => d.domain === 'light')
   const anyLightOn = lights.some(on)
-  const atmosphere = roomAtmosphere(shown, resolvedTheme)
-  const toneRoom = room || (rooms.length === 1 ? rooms[0] : '')
-  const showRoomOnTile = rooms.length > 1 && !room
+  const showRoomOnTile = !panelMode || (rooms.length > 1 && !room)
   const drawerDevice = drawerId ? deviceMap[drawerId] : undefined
 
   const activeLayout = editingLayout ? layoutDraft : reconcileLayout(s)
@@ -2182,18 +2163,8 @@ function App() {
     />
   )
 
-  const renderDeviceDeck = (minimal: boolean) => {
-    const shelved =
-      !minimal && !editingLayout
-        ? visibleDevices.filter((item) => {
-            const d = deviceMap[item.id]
-            return Boolean(d) && d.domain !== 'media_player' && !available(d)
-          })
-        : []
-    const gridItems = shelved.length
-      ? visibleDevices.filter((item) => !shelved.includes(item))
-      : visibleDevices
-    return devices.length === 0 ? (
+  const renderDeviceDeck = (minimal: boolean) =>
+    devices.length === 0 ? (
       <section class={'start' + (minimal ? ' minimal' : '')}>
         <div>
           <h2>Connect your first device</h2>
@@ -2203,38 +2174,11 @@ function App() {
             <ChevronRight />
           </button>
         </div>
-        {!minimal && <SanctuaryPortal theme={resolvedTheme} />}
+        {!minimal && <img src="./evening.svg" alt="" />}
       </section>
     ) : (
       <div class={'deck-wrap' + (editingLayout ? ' is-editing-layout' : '')}>
         {!minimal && renderAutomationDock(false)}
-
-        {!minimal && visibleDevices.length > 0 && !editingLayout && (
-          <div class="section-kicker spread">
-            <span>Lights &amp; Devices</span>
-            <div class="kicker-actions">
-              <button
-                type="button"
-                class="kicker-link"
-                aria-label="Add device"
-                disabled={!connected}
-                onClick={() => setup()}
-              >
-                <Plus />
-                Add
-              </button>
-              <button
-                type="button"
-                class="kicker-link"
-                disabled={!connected}
-                onClick={enterEditLayout}
-              >
-                <Pencil />
-                Layout
-              </button>
-            </div>
-          </div>
-        )}
 
         {visibleDevices.length === 0 ? (
           <section class="empty-grid">
@@ -2244,24 +2188,10 @@ function App() {
                 : 'No visible devices in this room.'}
             </p>
             {!editingLayout && (
-              <div class="empty-grid-actions">
-                <button type="button" class="pill-btn accent" onClick={enterEditLayout}>
-                  <Pencil />
-                  Edit layout
-                </button>
-                {!minimal && (
-                  <button
-                    type="button"
-                    class="pill-btn"
-                    aria-label="Add device"
-                    disabled={!connected}
-                    onClick={() => setup()}
-                  >
-                    <Plus />
-                    Add device
-                  </button>
-                )}
-              </div>
+              <button type="button" class="pill-btn accent" onClick={enterEditLayout}>
+                <Pencil />
+                Edit layout
+              </button>
             )}
           </section>
         ) : (
@@ -2276,7 +2206,7 @@ function App() {
             }
             style={{ '--panel-cols': String(Math.max(1, panelCols)) }}
           >
-            {gridItems.map((item, idx) => {
+            {visibleDevices.map((item, idx) => {
               const key = itemKey(item.kind, item.id)
               const isDragging = dragKey === key
               const isOver = dragOverKey === key && dragKey !== null && dragKey !== key
@@ -2329,7 +2259,6 @@ function App() {
                     editing={editingLayout}
                     outlet={outletLabel(s.routes[d.routes[0]])}
                     showRoom={showRoomOnTile}
-                    theme={resolvedTheme}
                     drawerOpen={drawerId === d.id}
                     powerPending={changes.some((c) => c.id === d.id && c.field === 'power')}
                     apply={(v) => apply({ device: d.id }, v)}
@@ -2394,28 +2323,6 @@ function App() {
           </section>
         )}
 
-        {shelved.length > 0 && (
-          <div class="offline-shelf" role="group" aria-label="Unreachable devices">
-            {shelved.map((item) => {
-              const d = deviceMap[item.id]
-              if (!d) return null
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  class="offline-chip"
-                  aria-label={d.name + ' is offline. Open device settings'}
-                  onClick={() => setup(d)}
-                >
-                  <WifiOff />
-                  <span class="offline-chip-name">{d.name}</span>
-                  <span class="offline-chip-state">Offline</span>
-                </button>
-              )
-            })}
-          </div>
-        )}
-
         {minimal && renderAutomationDock(true)}
 
         {editingLayout && hiddenLayout.length > 0 && (
@@ -2444,14 +2351,12 @@ function App() {
         )}
       </div>
     )
-  }
 
   const sharedOverlays = (
     <>
       {drawerDevice && (
         <DeviceDrawer
           d={drawerDevice}
-          theme={resolvedTheme}
           powerPending={changes.some((c) => c.id === drawerDevice.id && c.field === 'power')}
           apply={(v) => apply({ device: drawerDevice.id }, v)}
           edit={() => setup(drawerDevice)}
@@ -2462,7 +2367,6 @@ function App() {
       {roomDrawerRoom && (
         <RoomDrawer
           room={roomDrawerRoom}
-          theme={resolvedTheme}
           devices={devices.filter((d) => d.room === roomDrawerRoom)}
           apply={(v) => apply({ room: roomDrawerRoom }, v)}
           close={() => setRoomDrawerRoom(undefined)}
@@ -2582,12 +2486,6 @@ function App() {
             <>
               <div class="panel-left">
                 {rooms.length === 1 && <span class="panel-room">{rooms[0]}</span>}
-                {rooms.length === 1 && (
-                  <span class="panel-sep" aria-hidden="true">
-                    ·
-                  </span>
-                )}
-                <time class="panel-clock tabular">{formatClockHHMM(clock)}</time>
               </div>
 
               <div class="panel-center">
@@ -2601,28 +2499,16 @@ function App() {
                     Reconnect
                   </button>
                 )}
-                {connected && lights.length > 0 && (
+                {connected && lights.length > 1 && (
                   <button
                     type="button"
-                    class={'panel-master' + (anyLightOn ? ' is-lit' : '')}
+                    class="panel-master"
                     onClick={() => applyAllShownLights(!anyLightOn)}
                   >
                     {anyLightOn ? <SunDim /> : <Sun />}
-                    <span>{anyLightOn ? 'Lights off' : 'Lights on'}</span>
+                    <span>{anyLightOn ? 'All off' : 'All on'}</span>
                   </button>
                 )}
-                {mobile && (
-                  <button
-                    type="button"
-                    class="panel-settings-btn"
-                    aria-label="Sleep display"
-                    title="Sleep display"
-                    onClick={triggerStandby}
-                  >
-                    <Moon />
-                  </button>
-                )}
-                <span class="panel-right-gap" aria-hidden="true" />
                 <button
                   type="button"
                   class="panel-settings-btn"
@@ -2748,128 +2634,86 @@ function App() {
         <fieldset class="stage-field" disabled={!connected}>
           {tab === 'Home' ? (
             <div class="home-shell">
-              <section
-                class={
-                  'room-hero' +
-                  (atmosphere.litCount > 0 ? ' is-lit' : '') +
-                  (editingLayout ? ' is-editing' : '')
-                }
-                style={{
-                  '--room-glow-rgb': atmosphere.glowRgb,
-                  '--room-glow-strength': atmosphere.strength.toFixed(2),
-                }}
-              >
-                <div class="room-hero-wash" aria-hidden="true" />
-                <div class="room-hero-top">
-                  <div class="home-title-group">
-                    <span class="landscape-wordmark wordmark">Nur</span>
-                    <h1>{editingLayout ? 'Edit layout' : room || 'My home'}</h1>
-                    <p class="home-summary">
-                      {editingLayout ? (
-                        'Drag or use arrows to reorder · tap a size to resize'
-                      ) : (
-                        <>
-                          <span class={'status-dot ' + (connected ? 'good' : '')} />
-                          <span>
-                            {lightCount(lights.filter(on).length)} on ·{' '}
-                            {shown.filter((d) => !available(d)).length} offline
-                          </span>
-                          {lights.length > 0 && (
-                            <span class="hero-mood-caption">· {atmosphere.caption}</span>
-                          )}
-                        </>
-                      )}
-                    </p>
-                  </div>
-
-                  <div class="home-actions">
+              <div class="home-topbar">
+                <div class="home-title-group">
+                  <span class="landscape-wordmark wordmark">Nur</span>
+                  <h1>{editingLayout ? 'Edit layout' : room || 'My home'}</h1>
+                  <p class="home-summary">
                     {editingLayout ? (
-                      renderEditControls()
+                      'Drag or use arrows to reorder · tap a size to resize'
                     ) : (
                       <>
-                        {lights.length > 0 && (
-                          <button
-                            type="button"
-                            class="pill-btn"
-                            onClick={() => applyAllShownLights(!anyLightOn)}
-                          >
-                            {anyLightOn ? <SunDim /> : <Sun />}
-                            {anyLightOn ? 'Lights off' : 'Lights on'}
-                          </button>
-                        )}
-                        {anyLightOn && toneRoom && (
-                          <button
-                            type="button"
-                            class="pill-btn accent compact-hide"
-                            onClick={() => setRoomDrawerRoom(toneRoom)}
-                          >
-                            <SlidersHorizontal />
-                            Room tone
-                          </button>
-                        )}
-                        {devices.length === 0 && (
-                          <button
-                            type="button"
-                            class="pill-btn add-device-btn"
-                            aria-label="Add device"
-                            onClick={() => setup()}
-                          >
-                            <Plus />
-                            <span>Add device</span>
-                          </button>
-                        )}
+                        <span class={'status-dot ' + (connected ? 'good' : '')} />
+                        {lightCount(lights.filter(on).length)} on ·{' '}
+                        {shown.filter((d) => !available(d)).length} offline
                       </>
                     )}
-                  </div>
+                  </p>
                 </div>
 
-                {!editingLayout && (rooms.length > 1 || (lights.length > 0 && anyLightOn)) && (
-                  <div class="room-hero-foot">
-                    {rooms.length > 1 ? (
-                      <div class="tabs" role="group" aria-label="Rooms">
-                        {['', ...rooms].map((k) => (
-                          <button
-                            key={k}
-                            type="button"
-                            aria-pressed={room === k}
-                            onClick={() => choose(k)}
-                          >
-                            {k || 'All rooms'}
-                          </button>
-                        ))}
-                      </div>
-                    ) : (
-                      <span class="hero-room-tag">{rooms[0] || 'Home'}</span>
-                    )}
-                    {anyLightOn && (
+                {!editingLayout && rooms.length > 0 && (
+                  <div class="tabs" role="group" aria-label="Rooms">
+                    {['', ...rooms].map((k) => (
                       <button
+                        key={k}
                         type="button"
-                        class="hero-meter tabular"
-                        disabled={!toneRoom}
-                        onClick={() => toneRoom && setRoomDrawerRoom(toneRoom)}
+                        aria-pressed={room === k}
+                        onClick={() => choose(k)}
                       >
-                        <span class="hero-meter-label">Room glow</span>
-                        <span class="hero-vernier" aria-hidden="true">
-                          {Array.from({ length: 20 }, (_, i) => {
-                            const lit = (i + 1) * 5 <= atmosphere.avgBrightness
-                            return (
-                              <span
-                                key={i}
-                                class={
-                                  'vernier-tick' +
-                                  (i % 5 === 0 ? ' is-major' : '') +
-                                  (lit ? ' is-lit' : '')
-                                }
-                              />
-                            )
-                          })}
-                        </span>
-                        <b>{atmosphere.avgBrightness}%</b>
+                        {k || 'All rooms'}
                       </button>
-                    )}
+                    ))}
                   </div>
                 )}
-              </section>
+
+                <div class="home-actions">
+                  {editingLayout ? (
+                    renderEditControls()
+                  ) : (
+                    <>
+                      {lights.length > 0 && !room && (
+                        <>
+                          <button
+                            type="button"
+                            class="pill-btn compact-hide"
+                            onClick={() => applyAllShownLights(true)}
+                          >
+                            <Sun />
+                            All on
+                          </button>
+                          <button
+                            type="button"
+                            class="pill-btn compact-hide"
+                            onClick={() => applyAllShownLights(false)}
+                          >
+                            <SunDim />
+                            All off
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        class="primary add-device-btn"
+                        aria-label="Add device"
+                        onClick={() => setup()}
+                      >
+                        <Plus />
+                        <span>Add device</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {!editingLayout && room && lights.length > 0 && (
+                <RoomView
+                  key={room}
+                  room={room}
+                  devices={shown}
+                  apply={(values) => apply({ room }, values)}
+                  openTone={() => setRoomDrawerRoom(room)}
+                />
+              )}
 
               {renderDeviceDeck(false)}
 
