@@ -8,10 +8,28 @@ from typing import Any
 from uuid import uuid4
 
 Data = dict[str, Any]
-SETTINGS = {"revision": 0, "devices": {}, "routines": {}}
+SETTINGS = {"revision": 0, "devices": {}, "routines": {}, "layout": []}
 RANGES = {"brightness": (1, 100), "kelvin": (1000, 15000), "volume": (0, 100)}
 TV = {"power", "volume", "mute", "source", "playback", "key"}
 LIGHT = {"power", "brightness", "kelvin", "rgb", "effect"}
+TILE_SIZES = {"1x1", "2x1", "1x2", "2x2"}
+SCENE_ICONS = {
+    "sparkles",
+    "monitor",
+    "tv",
+    "lamp",
+    "sun",
+    "moon",
+    "coffee",
+    "film",
+    "gamepad",
+    "power",
+    "bed",
+    "briefcase",
+    "zap",
+    "clock",
+    "workflow",
+}
 KEYS = {
     "KEY_UP",
     "KEY_DOWN",
@@ -112,6 +130,13 @@ def validate_routine(r: Data, config: Data) -> None:
         require("op" not in trigger, "Choose one device to trigger the routine")
         condition(trigger, devices)
     require(r["kind"] != "scene" or trigger["kind"] == "manual", "Scenes must use manual triggers")
+    if "icon" in r and r["icon"] is not None:
+        require(
+            r["icon"] in SCENE_ICONS,
+            "Invalid scene icon" if r["kind"] == "scene" else "Invalid automation icon",
+        )
+    elif "icon" in r:
+        del r["icon"]
     count = 0
 
     def check(steps, depth=0):
@@ -121,7 +146,7 @@ def validate_routine(r: Data, config: Data) -> None:
         )
         for s in steps:
             count += 1
-            require(count <= 80 and isinstance(s, dict), "Invalid or excessive steps")
+            require(count <= 160 and isinstance(s, dict), "Invalid or excessive steps")
             op = s.get("op")
             require(r["kind"] != "scene" or op == "set", "Scenes can contain device actions only")
             if op == "set":
@@ -158,6 +183,45 @@ def validate_routine(r: Data, config: Data) -> None:
                 raise Invalid("Unknown step")
 
     check(r.get("steps"))
+    if "windows" in r:
+        raw_windows = r["windows"]
+        if raw_windows is None or raw_windows == []:
+            del r["windows"]
+        else:
+            require(r["kind"] == "scene", "Only scenes support time windows")
+            require(
+                isinstance(raw_windows, list) and len(raw_windows) <= 12,
+                "Scenes support up to 12 time windows",
+            )
+            seen_ids: set[str] = set()
+            cleaned_windows: list[Data] = []
+            for raw in raw_windows:
+                require(isinstance(raw, dict), "Invalid time window")
+                w_name = name(raw.get("name"))
+                start = raw.get("start")
+                end = raw.get("end")
+                require(
+                    isinstance(start, str)
+                    and isinstance(end, str)
+                    and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", start)
+                    and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", end)
+                    and start != end,
+                    "Choose distinct start and end times",
+                )
+                wid = raw.get("id")
+                if wid is None or wid == "":
+                    wid = uuid4().hex
+                require(
+                    isinstance(wid, str) and 0 < len(wid) <= 60 and wid not in seen_ids,
+                    "Invalid time window id",
+                )
+                seen_ids.add(wid)
+                w_steps = raw.get("steps")
+                check(w_steps)
+                cleaned_windows.append(
+                    {"id": wid, "name": w_name, "start": start, "end": end, "steps": w_steps}
+                )
+            r["windows"] = cleaned_windows
 
 
 def branches(steps):
@@ -202,6 +266,13 @@ def removal(config: Data, device: str) -> list[Data]:
         r["steps"] = clean(r["steps"])
         if changed and not any(s["op"] in ("set", "scene") for s in branches(r["steps"])):
             pause = True
+        for w in r.get("windows", []):
+            prev_changed = changed
+            changed = False
+            w["steps"] = clean(w["steps"])
+            if changed and not any(s["op"] == "set" for s in w["steps"]):
+                pause = True
+            changed = changed or prev_changed
         if pause:
             r["enabled"] = False
             r["issues"] = "Review removed device"
@@ -216,16 +287,55 @@ def removal(config: Data, device: str) -> list[Data]:
     return report
 
 
+def validate_layout(items: object, config: Data) -> list[Data]:
+    require(isinstance(items, list) and len(items) <= 200, "Invalid layout")
+    devices = config["devices"]
+    rules = config["routines"]
+    seen: set[tuple[str, str]] = set()
+    cleaned: list[Data] = []
+    for raw in items:
+        require(isinstance(raw, dict), "Invalid layout item")
+        kind = raw.get("kind")
+        ident = raw.get("id")
+        size = raw.get("size")
+        hidden = raw.get("hidden", False)
+        require(kind in ("device", "scene", "routine"), "Invalid layout item type")
+        require(isinstance(ident, str) and ident, "Invalid layout item target")
+        require(size in TILE_SIZES, "Invalid tile size")
+        require(type(hidden) is bool, "Invalid layout visibility")
+        if kind == "device":
+            require(ident in devices, "Unknown device in layout")
+        else:
+            target = rules.get(ident)
+            require(target and target["kind"] == kind, f"Unknown {kind} in layout")
+        pair = (kind, ident)
+        require(pair not in seen, "Duplicate item in layout")
+        seen.add(pair)
+        entry: Data = {"kind": kind, "id": ident, "size": size}
+        if hidden:
+            entry["hidden"] = True
+        cleaned.append(entry)
+    return cleaned
+
+
+def default_device_size(route: Data | None) -> str:
+    if route and route.get("domain") == "light" and "brightness" in route.get("controls", []):
+        return "1x2"
+    return "1x1"
+
+
 def update(original: Data, request: Data, catalog: Data) -> tuple[Data, Data]:
     require(
         request.get("revision") == original["revision"],
         "Settings changed on another screen. Reload and review your edit.",
     )
     cfg = deepcopy(original)
+    cfg.setdefault("layout", [])
     action = request.get("action")
     key = request.get("id")
     devices = cfg["devices"]
     rules = cfg["routines"]
+    layout = cfg["layout"]
     result = {}
     if action == "device":
         item = devices.get(key)
@@ -250,10 +360,12 @@ def update(original: Data, request: Data, catalog: Data) -> tuple[Data, Data]:
             "Connection no longer available",
         )
         domain = item["domain"] if item else catalog[routes[0]]["domain"]
+        require(domain != "switch" or len(routes) == 1, "Each outlet needs its own device")
         require(
             all(catalog[x]["domain"] == domain for x in routes if x in catalog),
             "Device types differ",
         )
+        is_new = item is None
         key = key or uuid4().hex
         devices[key] = {
             "id": key,
@@ -262,6 +374,14 @@ def update(original: Data, request: Data, catalog: Data) -> tuple[Data, Data]:
             "routes": routes,
             "domain": domain,
         }
+        if is_new and layout and not any(x["kind"] == "device" and x["id"] == key for x in layout):
+            layout.append(
+                {
+                    "kind": "device",
+                    "id": key,
+                    "size": default_device_size(catalog.get(routes[0])),
+                }
+            )
         join = request.get("join", [])
         require(
             isinstance(join, list) and len(set(join)) == len(join), "Invalid routine membership"
@@ -285,14 +405,42 @@ def update(original: Data, request: Data, catalog: Data) -> tuple[Data, Data]:
         result["impact"] = removal(cfg, key)
         if request.get("confirm") is not True:
             return original, result
+        cfg["layout"] = [x for x in layout if not (x["kind"] == "device" and x["id"] == key)]
     elif action == "save":
         require(key is None or key in rules, "Unknown routine")
+        is_new = key is None
         key = key or uuid4().hex
         r = {k: deepcopy(request[k]) for k in ("name", "trigger", "kind", "steps", "enabled")}
+        if "icon" in request and request["icon"] is not None:
+            r["icon"] = request["icon"]
+        if "windows" in request and request["windows"] is not None:
+            r["windows"] = deepcopy(request["windows"])
         r["id"] = key
         require(key not in rules or r["kind"] == rules[key]["kind"], "Cannot change a routine type")
         validate_routine(r, cfg)
         rules[key] = r
+        kind = r["kind"]
+        default_shown = kind == "scene" or r["trigger"]["kind"] == "manual"
+        show_on_home = request.get("showOnHome")
+        if show_on_home is not None:
+            require(type(show_on_home) is bool, "Invalid Home visibility")
+        existing = next((x for x in layout if x["kind"] == kind and x["id"] == key), None)
+        if existing is not None:
+            if show_on_home is True:
+                existing.pop("hidden", None)
+            elif show_on_home is False:
+                existing["hidden"] = True
+        elif show_on_home is False:
+            if layout or default_shown:
+                layout.append({"kind": kind, "id": key, "size": "1x1", "hidden": True})
+        elif show_on_home is True:
+            if layout or not default_shown:
+                layout.append({"kind": kind, "id": key, "size": "1x1"})
+        elif is_new and layout:
+            entry: Data = {"kind": kind, "id": key, "size": "1x1"}
+            if not default_shown:
+                entry["hidden"] = True
+            layout.append(entry)
     elif action == "delete":
         require(key in rules, "Unknown routine")
         require(
@@ -304,6 +452,12 @@ def update(original: Data, request: Data, catalog: Data) -> tuple[Data, Data]:
             "Remove this scene from its routines first",
         )
         del rules[key]
+        cfg["layout"] = [
+            x for x in layout if not (x["kind"] in ("scene", "routine") and x["id"] == key)
+        ]
+    elif action == "layout":
+        cfg["layout"] = validate_layout(request.get("layout"), cfg)
+        key = "layout"
     else:
         raise Invalid("Unknown change")
     cfg["revision"] += 1
