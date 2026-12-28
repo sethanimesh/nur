@@ -6,7 +6,6 @@ targets=(custom_components deployment tests tools)
 .venv/bin/ruff check "${targets[@]}"
 .venv/bin/python -m pytest -q
 for file in tools/*.sh; do bash -n "$file"; done
-sh -n deployment/announce-homekit.sh
 cd web
 npx --no-install prettier --check src e2e *.ts *.html public/return.*
 npm test

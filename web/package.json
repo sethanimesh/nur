@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run src",
     "check": "tsc --noEmit",
-    "android:sync": "tsc --noEmit && vite build --mode android && cap sync android",
+    "android:sync": "npm run build && cap sync android",
     "test:e2e": "playwright test"
   },
   "dependencies": {

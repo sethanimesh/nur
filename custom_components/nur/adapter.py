@@ -47,9 +47,7 @@ def describe(state: State, entry, remote=None) -> Data:
     }
     controls = []
     current = {"power": is_on(state.state)}
-    if domain == "switch":
-        controls = ["power"]
-    elif domain == "light":
+    if domain == "light":
         modes = set(a.get("supported_color_modes", []))
         controls = ["power"]
         if modes - {"onoff", "unknown"}:
@@ -101,11 +99,6 @@ def describe(state: State, entry, remote=None) -> Data:
 
 def calls(route: Data, vals: Data):
     """Allowlisted HA actions only. Never accept arbitrary service names from the client."""
-    if route["domain"] == "switch":
-        if set(vals) != {"power"} or type(vals["power"]) is not bool:
-            raise Invalid("Switches only support power")
-        yield "switch", "turn_on" if vals["power"] else "turn_off", {}
-        return
     if route["domain"] == "light":
         args = {}
         for field, params in (
@@ -169,10 +162,10 @@ class Adapter:
             if (e := entities.get(s.entity_id)) and e.device_id and e.platform == "samsungtv"
         }
         result = {}
-        for domain in ("light", "media_player", "switch"):
+        for domain in ("light", "media_player"):
             for s in self.hass.states.async_all(domain):
                 item = entities.get(s.entity_id)
-                if not item or item.disabled_by or (domain == "switch" and item.platform != "mqtt"):
+                if not item or item.disabled_by:
                     continue
                 if (
                     domain == "media_player"
@@ -193,7 +186,7 @@ class Adapter:
         return await self.audio.refresh(key, config, entity)
 
     def changed(self, state: State, old: State | None) -> tuple[str, bool] | None:
-        if state.domain not in ("light", "media_player", "switch"):
+        if state.domain not in ("light", "media_player"):
             return None
         entry = self.registry.entities.get(state.entity_id)
         if not entry:

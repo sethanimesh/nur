@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { outletLabel, compatible, freeRoutes, type Device, type State, type Send } from './domain'
+import { compatible, freeRoutes, type Device, type State, type Send } from './domain'
 import { host } from './client'
 
 export type EditProps = { s: State; send: Send; close: () => void; fail: (e: unknown) => void }
@@ -195,11 +195,11 @@ export function Setup({ s, send, close, fail, device }: { device?: Device } & Ed
       {(device || d) && (
         <>
           <small>
-            {d ? (outletLabel(d) || d.entity) + ' · ' + d.state : 'Offline'}
+            {d ? d.entity + ' · ' + d.state : 'Offline'}
             {d?.bounds ? ' · ' + d.bounds.join('–') + ' K' : ''}
           </small>
           <label>
-            {type === 'switch' ? 'Plugged-in device name' : 'Device name'}
+            Device name
             <input
               maxLength={60}
               value={name}
@@ -223,7 +223,7 @@ export function Setup({ s, send, close, fail, device }: { device?: Device } & Ed
               <option key={k}>{k}</option>
             ))}
           </datalist>
-          {type !== 'switch' && options.length > 0 && (
+          {options.length > 0 && (
             <details open={!!links.length}>
               <summary>Link another connection</summary>
               <p>

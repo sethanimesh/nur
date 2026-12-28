@@ -21,107 +21,6 @@ def is_on(state: str) -> bool:
     return state not in ("unknown", "unavailable", "off", "standby")
 
 
-def hhmm_to_minutes(value: str) -> int:
-    hour, minute = value.split(":")
-    return int(hour) * 60 + int(minute)
-
-
-def time_in_window(start: str, end: str, current: datetime) -> bool:
-    start_min = hhmm_to_minutes(start)
-    end_min = hhmm_to_minutes(end)
-    now_min = current.hour * 60 + current.minute
-    if start_min < end_min:
-        return start_min <= now_min < end_min
-    return now_min >= start_min or now_min < end_min
-
-
-def resolve_scene(scene: Data, current: datetime) -> tuple[list[Data], str | None]:
-    """Select the active time window for a scene, or fall back to its default steps."""
-    for window in scene.get("windows", []):
-        if time_in_window(window["start"], window["end"], current):
-            return window["steps"], window["name"]
-    return scene["steps"], None
-
-
-def matches_value(field: str, actual: object, want: object) -> bool:
-    if actual is None:
-        return False
-    if field in ("brightness", "volume", "kelvin"):
-        if not isinstance(actual, (int, float)) or not isinstance(want, (int, float)):
-            return False
-        return abs(want - actual) <= (30 if field == "kelvin" else 1)
-    if field == "rgb":
-        return (
-            isinstance(actual, (list, tuple))
-            and isinstance(want, (list, tuple))
-            and len(actual) == 3
-            and len(want) == 3
-            and all(abs(a - b) <= 4 for a, b in zip(actual, want, strict=True))
-        )
-    return actual == want
-
-
-def scene_delta(device: Data, requested: Data) -> Data | None:
-    """Compute minimal commands needed for a scene target.
-
-    Returns None when unavailable, {} when already matching (no switch/command),
-    or only the attributes that actually differ.
-    """
-    state = device["state"]
-    domain = device["domain"]
-    current = device.get("current", {})
-    controls = set(device.get("controls", []))
-    unavailable = state in ("unknown", "unavailable")
-    if unavailable:
-        if domain == "media_player" and requested.get("power") is True:
-            return dict(requested)
-        return None
-    currently_on = is_on(state)
-    currently_off = state in ("off", "standby")
-    if requested.get("power") is False:
-        return {} if currently_off else {"power": False}
-    if domain == "switch":
-        return {} if currently_on else {"power": True}
-
-    def unsupported(attr: str, val: object) -> bool:
-        if attr not in controls:
-            return True
-        if attr == "playback" and val not in controls:
-            return True
-        if attr == "source" and val not in device.get("sources", []):
-            return True
-        if attr == "effect" and val not in device.get("effects", []):
-            return True
-        return False
-
-    attrs = {k: v for k, v in requested.items() if k != "power" and not unsupported(k, v)}
-    if domain == "light":
-        if currently_off:
-            return {"power": True, **attrs} if "power" in requested else (attrs or {"power": True})
-        if not attrs:
-            return {}
-        diff: Data = {}
-        for k, v in attrs.items():
-            target = v
-            if k == "kelvin" and "bounds" in device:
-                lo, hi = device["bounds"]
-                target = max(lo, min(v, hi))
-            if not matches_value(k, current.get(k), target):
-                diff[k] = v
-        return diff
-    if currently_off:
-        if requested.get("power") is True:
-            return {"power": True, **attrs}
-        return None
-    if not attrs:
-        return {}
-    diff = {}
-    for k, v in attrs.items():
-        if k in ("playback", "key") or not matches_value(k, current.get(k), v):
-            diff[k] = v
-    return diff
-
-
 def select(device: Data, catalog: Data) -> Data:
     """Order of confirmed links is significant. The first live route supplies state."""
     routes = [catalog[k] for k in device["routes"] if k in catalog]
@@ -200,17 +99,10 @@ def dispatch_plan(
 
 
 class Engine:
-    def __init__(
-        self,
-        backend: Backend,
-        config: Data,
-        notify: Callable[[], None],
-        now: Callable[[], datetime] | None = None,
-    ):
+    def __init__(self, backend: Backend, config: Data, notify: Callable[[], None]):
         self.backend = backend
         self.config = config
         self.notify = notify
-        self._now = now or (lambda: datetime.now().astimezone())
         self.history: list[Data] = []
         self.active: dict[str, asyncio.Task] = {}
         self._clock = 0
@@ -270,44 +162,7 @@ class Engine:
             if t["kind"] == "time" and r["enabled"] and t["at"] == now.strftime("%H:%M"):
                 self.run(r["id"])
 
-    async def _send_planned(
-        self, key: str, dev: Data, catalog: Data, vals: Data, label: str, *, run: int, room: bool
-    ) -> str:
-        commands = dispatch_plan(dev, catalog, vals, room)
-        if not commands:
-            reason = (
-                "Unavailable"
-                if dev["state"] in ("unavailable", "unknown")
-                else "Asleep or unsupported"
-            )
-            self.record(label, "skipped", dev["name"], reason)
-            return "skipped"
-        if run:
-            self._claims[key] = run
-        else:
-            self.claim(key)
-        result = "skipped"
-        for route, data in commands:
-            if run and self._claims.get(key, 0) > run:
-                return "skipped"
-            try:
-                wake = route["domain"] == "media_player" and data.get("power")
-                async with asyncio.timeout(42 if wake else 16):
-                    result = await self.backend.send(route, data)
-            except TimeoutError:
-                result = "unconfirmed"
-            except ConnectionError:
-                result = "skipped"
-            except Invalid:
-                result = "failed"
-            self.record(label, result, dev["name"], ", ".join(data))
-            if result in ("failed", "unconfirmed"):
-                return result
-        return result
-
-    async def _apply(
-        self, key: str, vals: Data, label: str, *, run: int = 0, room=False, idempotent=False
-    ) -> str:
+    async def _apply(self, key: str, vals: Data, label: str, *, run: int = 0, room=False) -> str:
         async with self._locks[key]:
             if run and self._claims.get(key, 0) > run:
                 self.record(
@@ -322,44 +177,36 @@ class Engine:
             if not cfg:
                 return "skipped"
             dev = select(cfg, catalog)
-            effective = vals
-            if idempotent:
-                delta = scene_delta(dev, vals)
-                if delta is None:
-                    reason = (
-                        "Unavailable"
-                        if dev["state"] in ("unavailable", "unknown")
-                        else "Asleep or unsupported"
-                    )
-                    self.record(label, "skipped", dev["name"], reason)
-                    return "skipped"
-                if not delta:
-                    self.record(label, "unchanged", dev["name"], "Already set")
-                    return "unchanged"
-                effective = delta
-            # When waking a TV alongside input/volume/mute changes, wake first then apply settings.
-            if (
-                dev["domain"] == "media_player"
-                and effective.get("power") is True
-                and not is_on(dev["state"])
-                and len(effective) > 1
-            ):
-                rest = {k: v for k, v in effective.items() if k != "power"}
-                wake_result = await self._send_planned(
-                    key, dev, catalog, {"power": True}, label, run=run, room=room
+            commands = dispatch_plan(dev, catalog, vals, room)
+            if not commands:
+                reason = (
+                    "Unavailable"
+                    if dev["state"] in ("unavailable", "unknown")
+                    else "Asleep or unsupported"
                 )
-                if wake_result != "confirmed":
-                    return wake_result
+                self.record(label, "skipped", dev["name"], reason)
+                return "skipped"
+            if run:
+                self._claims[key] = run
+            else:
+                self.claim(key)
+            for route, data in commands:
                 if run and self._claims.get(key, 0) > run:
                     return "skipped"
-                catalog = self.backend.catalog()
-                dev = select(cfg, catalog)
-                if idempotent:
-                    rest = scene_delta(dev, rest) or {}
-                    if not rest:
-                        return "confirmed"
-                return await self._send_planned(key, dev, catalog, rest, label, run=run, room=room)
-            return await self._send_planned(key, dev, catalog, effective, label, run=run, room=room)
+                try:
+                    wake = route["domain"] == "media_player" and data.get("power")
+                    async with asyncio.timeout(42 if wake else 16):
+                        result = await self.backend.send(route, data)
+                except TimeoutError:
+                    result = "unconfirmed"
+                except ConnectionError:
+                    result = "skipped"
+                except Invalid:
+                    result = "failed"
+                self.record(label, result, dev["name"], ", ".join(data))
+                if result in ("failed", "unconfirmed"):
+                    return result
+            return result
 
     async def command(self, body: Data) -> Data:
         ident = body.get("requestId")
@@ -406,24 +253,6 @@ class Engine:
         self._clock += 1
         number = self._clock
 
-        async def execute_scene(scene_obj: Data, label_prefix: str) -> str | None:
-            steps, window_name = resolve_scene(scene_obj, self._now())
-            run_label = f"{label_prefix} ({window_name})" if window_name else label_prefix
-            per_device: dict[str, list[Data]] = defaultdict(list)
-            for s in steps:
-                if s["op"] == "set":
-                    for target in s["targets"]:
-                        per_device[target].append(s["values"])
-
-            async def run_device(target: str, entries: list[Data]) -> None:
-                for vals in entries:
-                    status = await self._apply(target, vals, run_label, run=number, idempotent=True)
-                    if status == "failed":
-                        return
-
-            await asyncio.gather(*(run_device(t, entries) for t, entries in per_device.items()))
-            return window_name
-
         async def execute(steps):
             for s in steps:
                 match s["op"]:
@@ -438,8 +267,8 @@ class Engine:
                         scene = self.config["routines"].get(s["id"])
                         if not scene or not scene["enabled"]:
                             self.record(r["name"], "skipped", detail="Inactive scene")
-                        else:
-                            await execute_scene(scene, r["name"])
+                        elif not await execute(scene["steps"]):
+                            return False
                     case "if":
                         outcome = condition_met(s["condition"], self.devices())
                         if outcome is None:
@@ -450,10 +279,7 @@ class Engine:
 
         async def runner():
             try:
-                if r["kind"] == "scene":
-                    window_name = await execute_scene(r, r["name"])
-                    self.record(r["name"], "finished", detail=window_name or "")
-                elif await execute(r["steps"]):
+                if await execute(r["steps"]):
                     self.record(r["name"], "finished")
             finally:
                 if self.active.get(rid) is asyncio.current_task():

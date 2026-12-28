@@ -63,14 +63,3 @@ def test_no_confirmation_from_missing_or_mismatched_feedback():
     assert matches({"brightness": 64}, {"brightness": 65})
     assert not matches({"power": True}, {"source": "HDMI 2"})
     assert not matches({"brightness": 28}, {"brightness": 70})
-
-
-@pytest.mark.parametrize("port", ["socket_1", "socket_2", "socket_3", "usb"])
-def test_strip_outlet_power_only(port):
-    route = describe(State(f"switch.{port}", "off"), SimpleNamespace(id=port, platform="mqtt"))
-    assert route["controls"] == ["power"]
-    assert route["current"] == {"power": False}
-    assert list(calls(route, {"power": True})) == [("switch", "turn_on", {})]
-    assert list(calls(route, {"power": False})) == [("switch", "turn_off", {})]
-    with pytest.raises(Invalid):
-        list(calls(route, {"brightness": 50}))
