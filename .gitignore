@@ -24,6 +24,7 @@ tmp/
 test-results/
 playwright-report/
 .local/
+homekit-wifi.json
 android/local.properties
 android/keystore.properties
 
