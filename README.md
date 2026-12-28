@@ -63,3 +63,7 @@ Connect to Home Assistant's authenticated `/api/websocket`. Subscribe to `nur/su
 | `nur/history` | Read the most recent 100 entries without a body. The snapshot contains up to 40. |
 
 See [frontend types](web/src/domain.ts) and [server validation](custom_components/nur/model.py) for the complete action shapes. Settings are persisted immediately. Recent activity is bounded and saved on graceful shutdown. It is not a durable audit trail.
+
+## Apple Home availability
+
+When several accessories go unavailable together, match them to their HomeKit bridge and compare the underlying Home Assistant states. The [Wi-Fi discovery guide](docs/homekit-wifi.md) covers direct Bonjour queries, multicast delivery, diagnostics and rollback. It also explains how to check the separate Android ceiling-light link.

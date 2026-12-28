@@ -1,0 +1,4 @@
+user nur_panel
+topic read nur/wipro/smart_panel_10w/set
+topic write nur/wipro/smart_panel_10w/state
+topic write nur/wipro/smart_panel_10w/availability

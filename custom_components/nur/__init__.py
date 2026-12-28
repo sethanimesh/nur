@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from .adapter import Adapter
 from .engine import Engine
@@ -20,7 +21,7 @@ from .pairing import pair
 
 DOMAIN = "nur"
 CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
-COMMANDS = ("snapshot", "subscribe", "device", "command", "routine", "history", "pair")
+COMMANDS = ("snapshot", "subscribe", "device", "command", "routine", "layout", "history", "pair")
 VERSION = 1
 
 
@@ -28,6 +29,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     settings = Store(hass, 1, "nur.settings")
     history = Store(hass, 1, "nur.history")
     model = await settings.async_load() or deepcopy(SETTINGS)
+    model.setdefault("layout", [])
     adapter = Adapter(hass)
     listeners = set()
     writing = asyncio.Lock()
@@ -38,6 +40,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     def snapshot():
         return {
             **engine.config,
+            "layout": engine.config.get("layout", []),
+            "timezone": str(hass.config.time_zone),
             "devices": engine.devices(),
             "routes": adapter.catalog(),
             "active": list(engine.active),
@@ -63,7 +67,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         if queue is None:
             queue = hass.loop.call_later(0.08, announce)
 
-    engine = Engine(adapter, model, notify)
+    engine = Engine(adapter, model, notify, now=dt_util.now)
     engine.history = await history.async_load() or []
     hass.data[DOMAIN] = engine
     sampling = asyncio.Lock()
@@ -96,7 +100,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
     @callback
     def state_changed(event):
-        if not event.data["entity_id"].startswith(("light.", "media_player.", "remote.")):
+        if not event.data["entity_id"].startswith(
+            ("light.", "media_player.", "remote.", "switch.")
+        ):
             return
         old = event.data.get("old_state")
         new = event.data.get("new_state")
@@ -154,13 +160,17 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 case "routine" if body.get("action") == "cancel":
                     engine.cancel(body["id"])
                     data = {}
-                case "device" | "routine":
+                case "device" | "routine" | "layout":
                     async with writing:
-                        permitted = (
-                            ("device", "remove") if command == "device" else ("save", "delete")
-                        )
-                        require(body.get("action") in permitted, "Unknown action")
-                        cfg, data = update(engine.config, body, adapter.catalog())
+                        if command == "layout":
+                            payload = {**body, "action": "layout"}
+                        else:
+                            permitted = (
+                                ("device", "remove") if command == "device" else ("save", "delete")
+                            )
+                            require(body.get("action") in permitted, "Unknown action")
+                            payload = body
+                        cfg, data = update(engine.config, payload, adapter.catalog())
                         if cfg is not engine.config:
                             await settings.async_save(cfg)
                             for rid in list(engine.active):

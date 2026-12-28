@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">Nur Wipro Link</string>
+    <string name="brand">Nur / Wipro Next</string>
+    <string name="access_title">Nur panel controls</string>
+    <string name="access_description">When you adjust the ceiling light in Nur, this service opens Wipro Next and uses the Smart Panel 10w controls for brightness, white temperature and scenes. It then returns to Nur. No screen contents are saved or sent to the server. Only the light settings are reported. Turn this service off to keep just the power widget.</string>
+    <string name="title">Ceiling Light</string>
+    <string name="target">Main Room · Smart Panel 10w</string>
+    <string name="scenes">Add scene widget</string>
+    <string name="setup">Add the Wipro Next Tap-to-Run widget to connect Panel On and Panel Off.</string>
+    <string name="missing">Install Wipro Next and sign in on this phone.</string>
+    <string name="scene_label">Wipro Next</string>
+    <string name="ready">Both panel scenes are ready</string>
+    <string name="loading">Waiting for Panel On and Panel Off</string>
+    <string name="sending">Waiting for Wipro Next…</string>
+    <string name="notification_channel">Ceiling Light connection</string>
+    <string name="no_bluetooth">Turn on Bluetooth to reach the panel</string>
+    <string name="online">Connected to Nur</string>
+    <string name="sleeping">Sleeping for the night (10 PM–7 AM)</string>
+    <string name="connecting">Connecting to the Nur server…</string>
+    <string name="pause">Pause Nur link</string>
+    <string name="start">Connect to Nur</string>
+    <string name="night_sleep_on">Night sleep (10 PM–7 AM): On</string>
+    <string name="night_sleep_off">Night sleep (10 PM–7 AM): Off</string>
+    <string name="last_on">Panel On completed</string>
+    <string name="last_off">Panel Off completed</string>
+    <string name="failed">No confirmation from Wipro Next</string>
+    <string name="adjusted">Panel settings sent to Wipro Next</string>
+    <string name="access_needed">Enable Nur panel controls in Accessibility for adjustments</string>
+    <string name="screen_needed">Wake the phone and open Nur to adjust this light</string>
+    <string name="adjustments_on">Brightness, white tone and scenes enabled</string>
+    <string name="adjustments_off">Power only · Enable Nur panel controls in Accessibility for adjustments</string>
+    <string name="off">Turn off</string>
+    <string name="on">Turn on</string>
+    <string name="note">Keep Bluetooth on and this phone near the panel. Wipro reports scene results. Changes made elsewhere may not appear in Nur.</string>
+</resources>

@@ -17,7 +17,7 @@ def package(ip: str, groups: list[dict]) -> dict:
     used_names, used_ports, used_entities = set(), set(), set()
     config = []
     for group in groups:
-        if set(group) != {"name", "port", "entities"}:
+        if set(group) - {"outlets"} != {"name", "port", "entities"}:
             raise ValueError("Supply name, port and entities for every bridge")
         name = group["name"].strip()
         port = group["port"]
@@ -28,11 +28,19 @@ def package(ip: str, groups: list[dict]) -> dict:
         entities = group["entities"]
         if not isinstance(entities, list) or not 1 <= len(entities) <= 149:
             raise ValueError("Select between 1 and 149 entities")
+        outlets = group.get("outlets", {})
+        if not isinstance(outlets, dict) or any(
+            key not in entities or not isinstance(value, str) or not value.strip()
+            for key, value in outlets.items()
+        ):
+            raise ValueError("Supply names for selected outlets only")
         for entity in entities:
             if not isinstance(entity, str) or not re.fullmatch(
-                r"(light|media_player)\.[a-z0-9_]+", entity
+                r"(light|media_player|switch)\.[a-z0-9_]+", entity
             ):
-                raise ValueError("Only selected lights and TVs are supported")
+                raise ValueError("Only selected lights, outlets and TVs are supported")
+            if entity.startswith("switch.") != (entity in outlets):
+                raise ValueError("Explicitly name each switch used as an outlet")
             if entity in used_entities:
                 raise ValueError("An entity must appear in exactly one bridge")
             used_entities.add(entity)
@@ -51,6 +59,10 @@ def package(ip: str, groups: list[dict]) -> dict:
                 "filter": {"include_entities": entities},
             }
         )
+        if outlets:
+            config[-1]["entity_config"] = {
+                key: {"name": value.strip(), "type": "outlet"} for key, value in outlets.items()
+            }
     return {"homekit": config}
 
 
